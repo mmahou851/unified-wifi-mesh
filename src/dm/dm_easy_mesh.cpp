@@ -920,7 +920,10 @@ int dm_easy_mesh_t::decode_config_reset(em_subdoc_info_t *subdoc, const char *ke
 		for (i = 0; i < static_cast<unsigned int> (cJSON_GetArraySize(preference_list_obj)); i++) {
 			preference_obj = cJSON_GetArrayItem(preference_list_obj, static_cast<int> (i));
 
-			if ((obj = cJSON_GetObjectItem(preference_obj, "rpi")) != NULL) {
+			printf("%s:%d: manish: checking rpi preference, m_num_preferences=%d, EM_MAX_PLATFORMS=%d\n", __func__, __LINE__, m_num_preferences, EM_MAX_PLATFORMS);
+			if ((m_num_preferences < EM_MAX_PLATFORMS) &&
+					((obj = cJSON_GetObjectItem(preference_obj, "rpi")) != NULL)) {
+				printf("%s:%d: manish: rpi preference found, value=%s, platform_index=%d\n", __func__, __LINE__, cJSON_GetStringValue(obj), m_num_preferences);
 				strncpy(m_preference[m_num_preferences].platform, "rpi", strlen("rpi") + 1);
 				if (strncmp(cJSON_GetStringValue(obj), "eth", strlen("eth")) == 0) {
 					m_preference[m_num_preferences].media = em_media_type_ieee8023ab;
@@ -928,22 +931,31 @@ int dm_easy_mesh_t::decode_config_reset(em_subdoc_info_t *subdoc, const char *ke
 					m_preference[m_num_preferences].media = em_media_type_ieee80211b_24;
 				}
 				m_num_preferences++;
+				printf("%s:%d: manish: rpi preference added, m_num_preferences=%d\n", __func__, __LINE__, m_num_preferences);
 			} 
 
-			if ((obj = cJSON_GetObjectItem(preference_obj, "sim")) != NULL) {
+			printf("%s:%d: manish: checking sim preference, m_num_preferences=%d, EM_MAX_PLATFORMS=%d\n", __func__, __LINE__, m_num_preferences, EM_MAX_PLATFORMS);
+			if ((m_num_preferences < EM_MAX_PLATFORMS) &&
+					((obj = cJSON_GetObjectItem(preference_obj, "sim")) != NULL)) {
+				printf("%s:%d: manish: sim preference found, value=%s, platform_index=%d\n", __func__, __LINE__, cJSON_GetStringValue(obj), m_num_preferences);
 				strncpy(m_preference[m_num_preferences].platform, "sim", strlen("sim") + 1);
 				if (strncmp(cJSON_GetStringValue(obj), "ens", strlen("ens")) == 0) {
 					m_preference[m_num_preferences].media = em_media_type_ieee8023ab;
 				}
 				m_num_preferences++;
+				printf("%s:%d: manish: sim preference added, m_num_preferences=%d\n", __func__, __LINE__, m_num_preferences);
 			}
 
-			if ((obj = cJSON_GetObjectItem(preference_obj, "bpi")) != NULL) {
+			printf("%s:%d: manish: checking bpi preference, m_num_preferences=%d, EM_MAX_PLATFORMS=%d\n", __func__, __LINE__, m_num_preferences, EM_MAX_PLATFORMS);
+			if ((m_num_preferences < EM_MAX_PLATFORMS) &&
+					((obj = cJSON_GetObjectItem(preference_obj, "bpi")) != NULL)) {
+				printf("%s:%d: manish: bpi preference found, value=%s, platform_index=%d\n", __func__, __LINE__, cJSON_GetStringValue(obj), m_num_preferences);
                                 strncpy(m_preference[m_num_preferences].platform, "bpi", strlen("bpi") + 1);
                                 if (strncmp(cJSON_GetStringValue(obj), "erouter", strlen("erouter")) == 0) {
                                         m_preference[m_num_preferences].media = em_media_type_ieee8023ab;
                                 }
                                 m_num_preferences++;
+				printf("%s:%d: manish: bpi preference added, m_num_preferences=%d\n", __func__, __LINE__, m_num_preferences);
                         }
 		}
 	}
