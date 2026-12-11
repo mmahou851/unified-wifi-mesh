@@ -40,9 +40,11 @@ bool em_msg_t::get_tlv(em_tlv_t *itlv)
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV type=%d, len=%u, tlv_len=%u\n", __func__, __LINE__, tlv->type, len, tlv_len);
             return false;
         }
         if (tlv->type == itlv->type) {
+            printf("%s:%d: manish: matched TLV type=%d, tlv_len=%u\n", __func__, __LINE__, tlv->type, tlv_len);
             memcpy(itlv->value, tlv->value, tlv_len);
             return true;
         }
@@ -63,12 +65,15 @@ bool em_msg_t::get_client_mac_info(mac_address_t *mac)
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV in get_client_mac_info len=%u, tlv_len=%u\n", __func__, __LINE__, len, tlv_len);
             return false;
         }
         if (tlv->type == em_tlv_type_client_info) {
             if (tlv_len < sizeof(em_client_info_t)) {
+                printf("%s:%d: manish: client_info TLV too short tlv_len=%u, expected>=%zu\n", __func__, __LINE__, tlv_len, sizeof(em_client_info_t));
                 return false;
             }
+            printf("%s:%d: manish: matched client_info TLV tlv_len=%u\n", __func__, __LINE__, tlv_len);
             cltinfo = reinterpret_cast<em_client_info_t *> (tlv->value);
             memcpy(mac, &cltinfo->client_mac_addr, sizeof(mac_address_t));
             return true;
@@ -263,30 +268,39 @@ bool em_msg_t::get_bss_id(mac_address_t *mac)
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV in get_bss_id len=%u, tlv_len=%u\n", __func__, __LINE__, len, tlv_len);
             return false;
         }
         if (tlv->type == em_tlv_type_client_info) {
             if (tlv_len < sizeof(mac_address_t)) {
+                printf("%s:%d: manish: client_info TLV too short for bss_id tlv_len=%u\n", __func__, __LINE__, tlv_len);
                 return false;
             }
+            printf("%s:%d: manish: matched bss_id in client_info TLV tlv_len=%u\n", __func__, __LINE__, tlv_len);
             memcpy(mac, tlv->value, sizeof(mac_address_t));
             return true;
         } else if (tlv->type == em_tlv_type_client_assoc_event) {
             if (tlv_len < 2 * sizeof(mac_address_t)) {
+                printf("%s:%d: manish: client_assoc_event TLV too short for bss_id tlv_len=%u\n", __func__, __LINE__, tlv_len);
                 return false;
             }
+            printf("%s:%d: manish: matched bss_id in client_assoc_event TLV tlv_len=%u\n", __func__, __LINE__, tlv_len);
             memcpy(mac, tlv->value + sizeof(mac_address_t), sizeof(mac_address_t));
             return true;
         } else if (tlv->type == em_tlv_type_ap_metrics) {
             if (tlv_len < sizeof(mac_address_t)) {
+                printf("%s:%d: manish: ap_metrics TLV too short for bss_id tlv_len=%u\n", __func__, __LINE__, tlv_len);
                 return false;
             }
+            printf("%s:%d: manish: matched bss_id in ap_metrics TLV tlv_len=%u\n", __func__, __LINE__, tlv_len);
             memcpy(mac, tlv->value, sizeof(mac_address_t));
             return true;
         } else if (tlv->type == em_tlv_type_bssid) {
             if (tlv_len < sizeof(mac_address_t)) {
+                printf("%s:%d: manish: bssid TLV too short tlv_len=%u\n", __func__, __LINE__, tlv_len);
                 return false;
             }
+            printf("%s:%d: manish: matched bssid TLV tlv_len=%u\n", __func__, __LINE__, tlv_len);
             memcpy(mac, tlv->value, sizeof(mac_address_t));
             return true;
         }
@@ -402,12 +416,15 @@ bool em_msg_t::get_freq_band(em_freq_band_t *band)
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV in get_freq_band len=%u, tlv_len=%u\n", __func__, __LINE__, len, tlv_len);
             return false;
         }
         if ((tlv->type == em_tlv_type_supported_freq_band) || (tlv->type == em_tlv_type_autoconf_freq_band)) {
             if (tlv_len < sizeof(unsigned char)) {
+                printf("%s:%d: manish: freq_band TLV too short tlv_len=%u\n", __func__, __LINE__, tlv_len);
                 return false;
             }
+            printf("%s:%d: manish: matched freq_band TLV type=%d, tlv_len=%u\n", __func__, __LINE__, tlv->type, tlv_len);
             memcpy(reinterpret_cast<unsigned char *> (band), tlv->value, sizeof(unsigned char));
             return true;
         }
@@ -454,9 +471,11 @@ em_tlv_t *em_msg_t::get_tlv(em_tlv_type_t type)
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV in get_tlv(type=%d) len=%u, tlv_len=%u\n", __func__, __LINE__, type, len, tlv_len);
             return NULL;
         }
         if (tlv->type == type) {
+            printf("%s:%d: manish: found TLV type=%d, tlv_len=%u\n", __func__, __LINE__, type, tlv_len);
             return tlv; 
         }
         len -= static_cast<unsigned int> (sizeof(em_tlv_t) + tlv_len);
@@ -478,9 +497,11 @@ em_tlv_t *em_msg_t::get_tlv(em_tlv_t* tlvs_buff, unsigned int buff_len, em_tlv_t
     while ((len >= sizeof(em_tlv_t)) && (tlv->type != em_tlv_type_eom)) {
         uint16_t tlv_len = ntohs(tlv->len);
         if (len < sizeof(em_tlv_t) + tlv_len) {
+            printf("%s:%d: manish: truncated TLV in get_tlv(type=%d) len=%u, tlv_len=%u\n", __func__, __LINE__, type, len, tlv_len);
             return NULL;
         }
         if (tlv->type == type) {
+            printf("%s:%d: manish: found TLV type=%d, tlv_len=%u\n", __func__, __LINE__, type, tlv_len);
             return tlv; 
         }
         len -= static_cast<unsigned int> (sizeof(em_tlv_t) + tlv_len);

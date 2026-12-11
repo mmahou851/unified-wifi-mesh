@@ -1197,9 +1197,17 @@ bool em_agent_t::send_scan_request(em_scan_params_t* scan_params, bool perform_f
     memcpy(scan_data.ruid, scan_params->ruid, sizeof(mac_address_t));
 
     scan_data.num_operating_classes = scan_params->num_op_classes;
+    printf("%s:%d: manish: send_scan_request num_op_classes=%u, EM_MAX_OPERATING_CLASS=%d\n", __func__, __LINE__, scan_params->num_op_classes, EM_MAX_OPERATING_CLASS);
+    if (scan_params->num_op_classes > EM_MAX_OPERATING_CLASS) {
+        printf("%s:%d: manish: clamping num_op_classes from %u to %d\n", __func__, __LINE__, scan_params->num_op_classes, EM_MAX_OPERATING_CLASS);
+    }
     for (i = 0; i < scan_params->num_op_classes && i < EM_MAX_OPERATING_CLASS; i++) {
         scan_data.operating_classes[i].operating_class = scan_params->op_class[i].op_class;
         scan_data.operating_classes[i].num_channels = scan_params->op_class[i].num_channels;
+        printf("%s:%d: manish: op_class[%u]=%d, num_channels=%u, EM_MAX_CHANNELS=%d\n", __func__, __LINE__, i, scan_params->op_class[i].op_class, scan_params->op_class[i].num_channels, EM_MAX_CHANNELS);
+        if (scan_params->op_class[i].num_channels > EM_MAX_CHANNELS) {
+            printf("%s:%d: manish: clamping op_class[%u] num_channels from %u to %d\n", __func__, __LINE__, i, scan_params->op_class[i].num_channels, EM_MAX_CHANNELS);
+        }
         printf("Op Class: %d ", scan_params->op_class[i].op_class);
         printf("Channels: ");
         for (j = 0; j < scan_params->op_class[i].num_channels && j < EM_MAX_CHANNELS; j++) {

@@ -150,7 +150,9 @@ void dm_easy_mesh_list_t::put_network(const char *key, const dm_network_t *net)
 
     /* Normalize the persisted ID to the AL-SAP MAC before creating the controller model. */
     if ((dm = get_data_model(key, net_info->ctrl_id.mac)) == NULL) {
+        printf("%s:%d: manish: checking m_num_networks=%u, EM_MAX_NETWORKS=%d, key=%s\n", __func__, __LINE__, m_num_networks, EM_MAX_NETWORKS, key);
         if (m_num_networks >= EM_MAX_NETWORKS) {
+            printf("%s:%d: manish: max networks limit reached (%d), cannot add key=%s\n", __func__, __LINE__, EM_MAX_NETWORKS, key);
             em_printfout("Max limit reached for networks (%d), cannot add net_id:[%s]", EM_MAX_NETWORKS, key);
             return;
         }
@@ -160,6 +162,7 @@ void dm_easy_mesh_list_t::put_network(const char *key, const dm_network_t *net)
         *pnet = network_data;
 		snprintf(m_network_list[m_num_networks], sizeof(m_network_list[m_num_networks]), "%s", key);
 		m_num_networks++;
+        printf("%s:%d: manish: added network key=%s, m_num_networks=%u\n", __func__, __LINE__, key, m_num_networks);
     } else {
         current_dm = static_cast<dm_easy_mesh_t *> (hash_map_get_first(m_list));
         while (current_dm != NULL) {
@@ -950,13 +953,16 @@ void dm_easy_mesh_list_t::put_network_ssid(const char *key, const dm_network_ssi
     bool found = false;
 
     snprintf(key_copy, sizeof(key_copy), "%s", key);
+    printf("%s:%d: manish: put_network_ssid key=%s, key_copy=%s\n", __func__, __LINE__, key, key_copy);
 
     if ((ptr = strchr(key_copy, '@')) == NULL) {
+        printf("%s:%d: manish: corrupted id for network ssid key=%s\n", __func__, __LINE__, key);
         //printf("%s:%d: Corrupted id for network ssid\n", __func__, __LINE__);
         return;
     }
     snprintf(net_id, sizeof(net_id), "%s", ptr + 1);
     *ptr = 0;
+    printf("%s:%d: manish: parsed net_id=%s from key_copy=%s\n", __func__, __LINE__, net_id, key_copy);
 
     em_printfout("SSID_TRACE: put_network_ssid: key: %s, net_id: %s, ssid: %s", key, net_id, net_ssid->m_network_ssid_info.ssid);
 

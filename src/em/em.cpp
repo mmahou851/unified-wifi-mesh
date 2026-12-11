@@ -2692,7 +2692,9 @@ int em_t::handle_wifi6_cap_tlv(unsigned char *buff)
     offset += static_cast<short>(sizeof(em_wifi6_cap->num_role));
     em_printfout("Received wifi6 cap for radio: %s and num_role:%d", util::mac_to_string(ruid).c_str(), em_wifi6_cap->num_role);
 
+    printf("%s:%d: manish: handle_wifi6_cap_tlv num_role=%u, MAP_AP_ROLE_MAX=%u\n", __func__, __LINE__, em_wifi6_cap->num_role, MAP_AP_ROLE_MAX);
     if (em_wifi6_cap->num_role > MAP_AP_ROLE_MAX) {
+        printf("%s:%d: manish: clamping wifi6 cap num_role from %u to %u\n", __func__, __LINE__, em_wifi6_cap->num_role, MAP_AP_ROLE_MAX);
         em_printfout("Clamping wifi6 cap num_role from %u to %u", em_wifi6_cap->num_role, MAP_AP_ROLE_MAX);
         em_wifi6_cap->num_role = MAP_AP_ROLE_MAX;
     }
