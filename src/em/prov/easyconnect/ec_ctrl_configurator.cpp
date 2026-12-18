@@ -515,7 +515,7 @@ bool ec_ctrl_configurator_t::handle_proxied_conn_status_result_frame(uint8_t *en
 bool ec_ctrl_configurator_t::handle_proxied_dpp_configuration_request(uint8_t *encap_frame, uint16_t encap_frame_len, uint8_t src_mac[ETH_ALEN], uint8_t src_al_mac[ETH_ALEN])
 {
     // EasyConnect 6.4.3.1 DPP Configuration Response Configurator Handling
-    if (!encap_frame || encap_frame_len == 0) {
+    if (!encap_frame || encap_frame_len < sizeof(ec_gas_initial_request_frame_t)) {
         em_printfout("Invalid encapsulated frame!");
         return false;
     }
@@ -525,6 +525,12 @@ bool ec_ctrl_configurator_t::handle_proxied_dpp_configuration_request(uint8_t *e
     ASSERT_NOT_NULL(conn_ctx, false, "%s:%d: No connection context for Enrollee '" MACSTRFMT "'\n", __func__, __LINE__, MAC2STR(src_mac));
     ASSERT_NOT_NULL(e_ctx, false, "%s:%d: No ephemeral context found for Enrollee '" MACSTRFMT "'\n", __func__, __LINE__, MAC2STR(src_mac));
     ec_gas_initial_request_frame_t *initial_request_frame = reinterpret_cast<ec_gas_initial_request_frame_t *>(encap_frame);
+
+    if (initial_request_frame->query_len > encap_frame_len - sizeof(ec_gas_initial_request_frame_t)) {
+        em_printfout("Invalid GAS query_len %u (encap_frame_len=%u)",
+                     initial_request_frame->query_len, encap_frame_len);
+        return false;
+    }
 
     uint8_t session_dialog_token = initial_request_frame->base.dialog_token;
     auto wrapped_attrs = ec_util::get_attrib(initial_request_frame->query, initial_request_frame->query_len, ec_attrib_id_wrapped_data);
@@ -1011,24 +1017,26 @@ bool ec_ctrl_configurator_t::handle_auth_response(ec_frame_t *frame, size_t len,
     ASSERT_NOT_NULL(resp_frame, false, "%s:%d: Failed to create response frame\n", __func__, __LINE__);
 
     auto [encap_dpp_tlv, encap_dpp_size] = ec_util::create_encap_dpp_tlv(0, src_mac, ec_frame_type_auth_cnf, resp_frame, resp_len);
-    free(resp_frame);
-    ASSERT_NOT_NULL(encap_dpp_tlv, false, "%s:%d: Failed to create Encap DPP TLV\n", __func__, __LINE__);
+    ASSERT_NOT_NULL_FREE(encap_dpp_tlv, false, resp_frame, "%s:%d: Failed to create Encap DPP TLV\n", __func__, __LINE__);
 
     if (!conn_ctx->is_eth) {
         // Send the encapsulated DPP message (with Encap TLV)
         if (!this->m_send_prox_encap_dpp_msg(encap_dpp_tlv, encap_dpp_size, NULL, 0, src_al_mac)){
             em_printfout("Failed to send encapsulated DPP message");
+            free(resp_frame);
             free(encap_dpp_tlv);
             return false;
         }
     } else {
         if (!m_send_dir_encap_dpp_msg(reinterpret_cast<uint8_t*>(resp_frame), resp_len, src_mac)) {
             em_printfout("Failed to send DPP Authentication Confirm frame via Direct Encap msg to Enrollee '" MACSTRFMT "'", MAC2STR(src_mac));
+            free(resp_frame);
             free(encap_dpp_tlv);
             return false;
         }
     }
 
+    free(resp_frame);
     free(encap_dpp_tlv);
     return true;
 }
@@ -1062,7 +1070,17 @@ bool ec_ctrl_configurator_t::handle_recfg_announcement(ec_frame_t *encap_frame, 
     auto conn_ctx = get_conn_ctx(enrollee_mac);
     ASSERT_NOT_NULL(conn_ctx, false, "%s:%d: No known connection context for Enrollee '" MACSTRFMT "'\n", __func__, __LINE__, MAC2STR(sa));
 
+    if (conf_c_sign_key_attr->length != SHA256_DIGEST_LENGTH) {
+        em_printfout("Invalid C-sign-key hash length %u (expected %d) from '" MACSTRFMT "'",
+                     conf_c_sign_key_attr->length, SHA256_DIGEST_LENGTH, MAC2STR(sa));
+        return false;
+    }
+
     uint8_t *configurator_c_sign_hash = ec_crypto::compute_key_hash(m_sec_ctx.C_signing_key);
+    if (configurator_c_sign_hash == nullptr) {
+        em_printfout("Failed to compute C-sign-key hash");
+        return false;
+    }
     if (memcmp(configurator_c_sign_hash, conf_c_sign_key_attr->data, conf_c_sign_key_attr->length) != 0) {
         em_printfout("Mismatched C-sign-key hash, perhaps meant for another Configurator? Ignoring Reconfiguration Announcement from '" MACSTRFMT "'", MAC2STR(sa));
         free(configurator_c_sign_hash);
@@ -1172,14 +1190,20 @@ bool ec_ctrl_configurator_t::handle_recfg_auth_response(ec_frame_t *frame, size_
     cJSON *net_role = cJSON_GetObjectItem(payload.value(), "netRole");
     if (net_role == nullptr || !cJSON_IsString(net_role) || strcmp(net_role->valuestring, "ap")) {
         em_printfout("Invalid E-Connector netRole, expected \"ap\", got \"%s\"", net_role ? net_role->valuestring : "null");
+        cJSON_Delete(payload.value());
         return false;
     }
 
     // Get public netAccessKey (C_R) from E-Connector
     cJSON *net_access_key = cJSON_GetObjectItem(payload.value(), "netAccessKey");
-    ASSERT_NOT_NULL(net_access_key, false, "%s:%d: No netAccessKey in E-Connector body\n", __func__, __LINE__);
-    cJSON_Delete(payload.value());
+    if (net_access_key == nullptr) {
+        em_printfout("%s:%d: No netAccessKey in E-Connector body\n", __func__, __LINE__);
+        cJSON_Delete(payload.value());
+        return false;
+    }
+
     scoped_ec_point C_R(ec_crypto::decode_jwk_ec_point(*conn_ctx, net_access_key));
+    cJSON_Delete(payload.value());
     ASSERT_NOT_NULL(C_R.get(), false, "%s:%d: Failed to decode public key from netAccessKey in E-Connector\n", __func__, __LINE__);
 
     // Decode P_R generated by Enrollee
@@ -1264,11 +1288,14 @@ bool ec_ctrl_configurator_t::handle_recfg_auth_response(ec_frame_t *frame, size_
         em_printfout("Connection Status Result attribute missing from Reconfiguration Authentication Response frame, assuming Enrollee DPP STATUS != STATUS_OK");
         dpp_status = DPP_STATUS_AUTH_FAILURE;
         enrollee_status = DPP_STATUS_AUTH_FAILURE;
+    } else {
+        cJSON *conn_status_json = cJSON_ParseWithLength(reinterpret_cast<const char *>(conn_status_attr->data), static_cast<size_t>(conn_status_attr->length));
+        if (conn_status_json != nullptr) {
+            cJSON *status = cJSON_GetObjectItem(conn_status_json, "result");
+            if (status != nullptr && cJSON_IsNumber(status)) dpp_status = static_cast<ec_status_code_t>(status->valueint);
+            cJSON_Delete(conn_status_json);
+        }
     }
-
-    cJSON *conn_status_json = cJSON_ParseWithLength(reinterpret_cast<const char *>(conn_status_attr->data), static_cast<size_t>(conn_status_attr->length));
-    cJSON *status = cJSON_GetObjectItem(conn_status_json, "result");
-    if (status != nullptr && cJSON_IsNumber(status)) dpp_status = static_cast<ec_status_code_t>(status->valueint);
 
 
     auto [auth_confirm_frame, auth_confirm_frame_len] = create_recfg_auth_confirm(enrollee_mac, dpp_status, enrollee_status, static_cast<uint8_t>(trans_id_attr->data[0]));
