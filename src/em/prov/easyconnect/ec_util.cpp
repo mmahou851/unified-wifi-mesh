@@ -238,11 +238,24 @@ std::pair<uint8_t*, uint16_t> ec_util::unwrap_wrapped_attrib(const ec_attribute_
     }
     */
 
+    em_printfout("manish: unwrap_wrapped_attrib wrapped_attrib.length=%u", wrapped_attrib.length);
+    if (wrapped_attrib.length < AES_BLOCK_SIZE) {
+        em_printfout("Wrapped attribute length %u is smaller than AES_BLOCK_SIZE", wrapped_attrib.length);
+        siv_free(&ctx);
+        return {nullptr, 0};
+    }
+
     uint8_t* wrapped_ciphertext = wrapped_attrib.data + AES_BLOCK_SIZE;
     // wrapped_len is host byte ordered as long as wrapped_attrib was gotten by `ec_util::get_attrib`
     uint16_t wrapped_len = wrapped_attrib.length - AES_BLOCK_SIZE;
 
     uint8_t* unwrap_attribs = reinterpret_cast<uint8_t*>(calloc(wrapped_len, 1));
+    em_printfout("manish: unwrap_wrapped_attrib wrapped_len=%u unwrap_attribs=%p", wrapped_len, unwrap_attribs);
+    if (unwrap_attribs == nullptr) {
+        em_printfout("Failed to allocate memory for unwrapped attributes");
+        siv_free(&ctx);
+        return {nullptr, 0};
+    }
     int result = -1;
     if (uses_aad) {
         size_t pre_wrapped_attribs_size = static_cast<size_t>(reinterpret_cast<uint8_t*>(wrapped_attrib.original) - frame_attribs);

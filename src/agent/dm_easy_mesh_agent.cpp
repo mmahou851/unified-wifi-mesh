@@ -1175,7 +1175,17 @@ int dm_easy_mesh_agent_t::analyze_ap_metrics_report(em_bus_event_t *evt, em_cmd_
         return 0;
     }
 
-    for (int i = 0; i < cJSON_GetArraySize(emap_metrics_report); i++) {
+    int num_entries = cJSON_GetArraySize(emap_metrics_report);
+    const int max_radios = static_cast<int>(sizeof(evt->params.u.ap_metrics_params.ruid) /
+                                            sizeof(evt->params.u.ap_metrics_params.ruid[0]));
+    em_printfout("manish: analyze_ap_metrics_report num_entries=%d max_radios=%d", num_entries, max_radios);
+    if (num_entries < 0 || num_entries > max_radios) {
+        em_printfout("Invalid EMAPMetricsReport size %d (max %d)", num_entries, max_radios);
+        cJSON_Delete(json);
+        return 0;
+    }
+
+    for (int i = 0; i < num_entries; i++) {
         cJSON *arr_obj = cJSON_GetArrayItem(emap_metrics_report, i);
         if (arr_obj == NULL) {
             em_printfout("Invalid EMAPMetricsReport object at index %d\n", i);
@@ -1190,10 +1200,18 @@ int dm_easy_mesh_agent_t::analyze_ap_metrics_report(em_bus_event_t *evt, em_cmd_
             return 0;
         }
 
+        em_printfout("manish: analyze_ap_metrics_report radio_index=%d num_radios=%u", param_obj->valueint, get_num_radios());
+        if (param_obj->valueint < 0 ||
+            static_cast<unsigned int>(param_obj->valueint) >= get_num_radios()) {
+            em_printfout("Invalid Radio Index %d (num_radios=%u)", param_obj->valueint, get_num_radios());
+            cJSON_Delete(json);
+            return 0;
+        }
+
         radio_index = static_cast<unsigned int>(param_obj->valueint);
         memcpy(evt->params.u.ap_metrics_params.ruid[i], get_radio_by_ref(radio_index).get_radio_interface_mac(), sizeof(mac_addr_t));
     }
-    evt->params.u.ap_metrics_params.num_radios = cJSON_GetArraySize(emap_metrics_report);
+    evt->params.u.ap_metrics_params.num_radios = num_entries;
 
     if (strstr(reinterpret_cast<const char *>(evt->u.raw_buff), "Associated STA Traffic Stats") != NULL) {
         evt->params.u.ap_metrics_params.sta_traffic_stats_include = true;

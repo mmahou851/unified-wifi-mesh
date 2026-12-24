@@ -929,11 +929,13 @@ bool ec_1905_encrypt_layer_t::verify_mic(ec_1905_key_ctx &ctx, uint8_t *eapol_fr
 
 std::vector<uint8_t> ec_1905_encrypt_layer_t::calculate_mic(ec_1905_key_ctx &ctx, uint8_t* eapol_frame, size_t eapol_frame_size) {
     EM_ASSERT_NOT_NULL(eapol_frame, {}, "EAPOL header is null");
-    EM_ASSERT_MSG_TRUE(eapol_frame_size >= sizeof(ieee802_1x_hdr_t) + sizeof(eapol_packet_t), {}, 
-        "EAPOL frame size is too small to contain EAPOL header and packet");
     EM_ASSERT_NOT_NULL(m_hash_fn, {}, "Hash function is not set, cannot calculate MIC");
     EM_ASSERT_MSG_TRUE(mic_kck_bits > 0, {}, "MIC KCK bits must be greater than 0 to calculate MIC");
 
+    size_t mic_len_bytes = static_cast<size_t>(mic_kck_bits / 8); // MIC length in bytes
+    em_printfout("manish: calculate_mic eapol_frame_size=%zu required_min=%zu", eapol_frame_size, sizeof(ieee802_1x_hdr_t) + sizeof(eapol_packet_t) + mic_len_bytes + sizeof(uint16_t));
+    EM_ASSERT_MSG_TRUE(eapol_frame_size >= sizeof(ieee802_1x_hdr_t) + sizeof(eapol_packet_t) + mic_len_bytes + sizeof(uint16_t), {},
+        "EAPOL frame size is too small to contain EAPOL header, packet, MIC, and Key Data Length");
 
     uint8_t* eapol_frame_copy = reinterpret_cast<uint8_t*>(malloc(eapol_frame_size));
     EM_ASSERT_NOT_NULL(eapol_frame_copy, {}, "Failed to allocate memory for EAPOL frame copy");
@@ -945,10 +947,6 @@ std::vector<uint8_t> ec_1905_encrypt_layer_t::calculate_mic(ec_1905_key_ctx &ctx
         free(eapol_frame_copy);
         return {};
     }
-
-    // While they are the same value, they are used for different purposes 
-    // so we keep them separate
-    size_t mic_len_bytes = static_cast<size_t>(mic_kck_bits / 8); // MIC length in bytes
 
     // Set Key MIC field to 0 before calculating MIC
     // MIC is at the end of the EAPOL packet, before Key Len and Key Data

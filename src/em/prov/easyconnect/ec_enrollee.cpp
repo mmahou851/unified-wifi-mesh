@@ -593,6 +593,12 @@ bool ec_enrollee_t::handle_auth_request(ec_frame_t *frame, size_t len, uint8_t s
     auto B_r_hash_attr = ec_util::get_attrib(frame->attributes, static_cast<uint16_t> (attrs_len), ec_attrib_id_resp_bootstrap_key_hash);
     ASSERT_OPT_HAS_VALUE(B_r_hash_attr, false, "%s:%d No responder bootstrapping key hash attribute found\n", __func__, __LINE__);
 
+    em_printfout("manish: handle_auth_request B_r_hash_attr->length=%u", B_r_hash_attr->length);
+    if (B_r_hash_attr->length != SHA256_DIGEST_LENGTH) {
+        em_printfout("Invalid responder bootstrapping key hash length %u (expected %d)", B_r_hash_attr->length, SHA256_DIGEST_LENGTH);
+        return false;
+    }
+
     uint8_t* responder_keyhash = ec_crypto::compute_key_hash(m_boot_data().responder_boot_key);
     ASSERT_NOT_NULL(responder_keyhash, false, "%s:%d failed to compute responder bootstrapping key hash\n", __func__, __LINE__);
 
@@ -607,6 +613,11 @@ bool ec_enrollee_t::handle_auth_request(ec_frame_t *frame, size_t len, uint8_t s
         // Initiator bootstrapping key is present on enrollee, mutual authentication is possible
         auto B_i_hash_attr = ec_util::get_attrib(frame->attributes, static_cast<uint16_t> (attrs_len), ec_attrib_id_init_bootstrap_key_hash);
         ASSERT_OPT_HAS_VALUE(B_i_hash_attr, false, "%s:%d No initiator bootstrapping key hash attribute found\n", __func__, __LINE__);
+        em_printfout("manish: handle_auth_request B_i_hash_attr->length=%u", B_i_hash_attr->length);
+        if (B_i_hash_attr->length != SHA256_DIGEST_LENGTH) {
+            em_printfout("Invalid initiator bootstrapping key hash length %u (expected %d)", B_i_hash_attr->length, SHA256_DIGEST_LENGTH);
+            return false;
+        }
         uint8_t* initiator_keyhash = ec_crypto::compute_key_hash(m_boot_data().initiator_boot_key);
         if (initiator_keyhash != NULL) {
             if (memcmp(B_i_hash_attr->data, initiator_keyhash, B_i_hash_attr->length) == 0) {
@@ -688,8 +699,14 @@ Authentication Request frame without replying to it.
     };
 
     auto i_nonce_attr = ec_util::get_attrib(wrapped_data, static_cast<uint16_t>(wrapped_len), ec_attrib_id_init_nonce);
-    ASSERT_OPT_HAS_VALUE_FREE(init_caps_attr, false, wrapped_data, "%s:%d: No initiator nonce attribute found\n", __func__, __LINE__);
-    memcpy(m_eph_ctx().i_nonce, i_nonce_attr->data, i_nonce_attr->length);
+    ASSERT_OPT_HAS_VALUE_FREE(i_nonce_attr, false, wrapped_data, "%s:%d: No initiator nonce attribute found\n", __func__, __LINE__);
+    em_printfout("manish: handle_auth_request i_nonce_attr->length=%u expected=%u", i_nonce_attr->length, m_c_ctx.nonce_len);
+    if (i_nonce_attr->length != m_c_ctx.nonce_len || m_eph_ctx().i_nonce == nullptr) {
+        em_printfout("Invalid initiator nonce length %u (expected %u)", i_nonce_attr->length, m_c_ctx.nonce_len);
+        free(wrapped_data);
+        return false;
+    }
+    memcpy(m_eph_ctx().i_nonce, i_nonce_attr->data, m_c_ctx.nonce_len);
     em_printfout("i-nonce (Configurator is initiator)");
     util::print_hex_dump(i_nonce_attr->length, m_eph_ctx().i_nonce);
 
